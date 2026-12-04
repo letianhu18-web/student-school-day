@@ -885,7 +885,7 @@ const exitOpen=()=>S&&S.ph===10;
 let P,NPCS,running=false,paused=false,userPaused=false,last=0,grace=0,keys={},joy=null,camX=0,camY=0,zoom=1,dpr=1,cvW=0,cvH=0,walkT=0,staticCv=null,toastT=null,bannerT=null,hintShown=0;
 const BAGS=['#d0453a','#2e6db4','#e0a526','#3a9a62','#8a4fb3'];
 const roomById=id=>ROOMS.find(r=>r.id===id);
-function newRun(day){S={day:day||1,t:450,used:new Set(),skips:[],energy:100,stress:10,lossCause:null,dead:false,won:false,ph:-1,phT:0,arrived:false,late:false,left:0,dest:null,paperT:18,doorCool:{},papers:[]};autoPath=[];routeAuto=false}
+function newRun(day){hud.ph=null;S={day:day||1,t:450,used:new Set(),skips:[],energy:100,stress:10,lossCause:null,dead:false,won:false,ph:-1,phT:0,arrived:false,late:false,left:0,dest:null,paperT:18,doorCool:{},papers:[]};autoPath=[];routeAuto=false}
 function drawCard(tag){let pool=ALL.filter(c=>c.tag===tag&&!S.used.has(c.id)&&(c.school==='both'||c.school===mode));if(!pool.length)pool=ALL.filter(c=>c.tag===tag&&(c.school==='both'||c.school===mode));const real=pool.filter(c=>c.kind==='r'),daily=pool.filter(c=>c.kind==='s');return real.length&&(R()<.3||!daily.length)?pick(real):pick(daily)}
 function destName(){return S.dest==='fld'?'操场':S.dest==='exit'?'校门口':roomById(S.dest).n}
 function destPoint(){if(S.dest==='fld')return{x:29,y:17};if(S.dest==='exit')return{x:19,y:27.5};const r=roomById(S.dest);return{x:r.dx+.5,y:r.dy+.5}}
@@ -940,7 +940,7 @@ function hud(){
  $('energyBar').style.width=S.energy+'%';$('energyNum').textContent=S.energy+'/100';$('energyMeter').setAttribute('aria-valuenow',S.energy);$('energyMeter').classList.toggle('danger',S.energy<=20);
  $('stressBar').style.width=S.stress+'%';$('stressNum').textContent=S.stress+'/100';$('stressMeter').setAttribute('aria-valuenow',S.stress);$('stressMeter').classList.toggle('danger',S.stress>=75);
  $('goal').textContent=ph.free?'课间：自由走动，铃响前小心被叫住。':(S.arrived?`${ph.n}中`:`目标：走到 ${destName()}`);
- $('flow').innerHTML=PHASES.map((p,i)=>`<span class="${i<S.ph?'done':i===S.ph?'now':''}">${p.n}</span>`).join('');const cur=$('flow').querySelector('.now');if(cur)cur.scrollIntoView({block:'nearest',inline:'center'});
+ if(hud.ph!==S.ph){hud.ph=S.ph;const fl=$('flow');fl.innerHTML=PHASES.map((p,i)=>`<span class="${i<S.ph?'done':i===S.ph?'now':''}">${p.n}</span>`).join('');const cur=fl.querySelector('.now');if(cur){const cr=cur.getBoundingClientRect(),fr=fl.getBoundingClientRect();fl.scrollLeft+=cr.left-fr.left-(fr.width-cr.width)/2}}
 }
 function openCase(c,locName,after){
  if(!c){after&&after();return}if(S.dead||S.won)return;if(c.id!=='late')S.used.add(c.id);paused=true;joy=null;keys={};hud();const m=$('modal');
@@ -1051,7 +1051,7 @@ function draw(){
     if(!e.n){drawPerson(g,P.x*TS,P.y*TS,{moving:P.moving,walk:walkT*2,shirt:'#f4f4f0',pants:'#2d2d33',hair:'#2a211c',bag:'#df8e40',fx:P.fx,fy:P.fy,label:'你',labelBg:'#c3352b'});return}
     const n=e.n;
     if(n.type==='student')drawPerson(g,n.x*TS,n.y*TS,{moving:1,walk:n.walk||0,shirt:'#f4f4f0',pants:'#24335c',hair:'#1b1b1b',bag:n.bag,fx:n.fx||0,fy:n.fy||1});
-    else drawPerson(g,n.x*TS,n.y*TS,{moving:1,walk:n.walk||0,shirt:'#7b4fa3',pants:'#3b3340',hair:'#3b2a20',fx:n.fx||0,fy:n.fy||1,label:'老师',labelBg:'#7b4fa3',bang:!n.cool&&n.life>0});
+    else drawPerson(g,n.x*TS,n.y*TS,{moving:1,walk:n.walk||0,shirt:'#7b4fa3',pants:'#3b3340',hair:'#3b2a20',fx:n.fx||0,fy:n.fy||1,label:'老师',labelBg:'#7b4fa3',bang:n.cool<=0&&n.life>0});
   });
   (S.papers||[]).forEach(p=>{const x=p.x*TS,y=p.y*TS-8;if(p.wait>0){g.strokeStyle='rgba(255,59,48,.9)';g.lineWidth=3;g.beginPath();g.arc(x,y,14+p.wait*30,0,7);g.stroke();g.strokeStyle='rgba(255,59,48,.35)';g.setLineDash([6,6]);g.beginPath();g.moveTo(x,y);g.lineTo(P.x*TS,P.y*TS-8);g.stroke();g.setLineDash([])}g.save();g.translate(x,y);g.rotate(p.rot);g.fillStyle='#fffdf5';g.strokeStyle='#1d2725';g.lineWidth=1.2;g.fillRect(-9,-11,18,22);g.strokeRect(-9,-11,18,22);
     g.fillStyle='#c3352b';g.fillRect(-6,-7,12,3);g.fillStyle='#aaa';g.fillRect(-6,-1,12,1.5);g.fillRect(-6,3,9,1.5);g.restore();
@@ -1084,8 +1084,8 @@ function bindInput(){
   cv.addEventListener('pointermove',e=>{if(!joy||e.pointerId!==joy.id)return;const r=cv.getBoundingClientRect();joy.x=e.clientX-r.left;joy.y=e.clientY-r.top});
   const end=e=>{if(joy&&e.pointerId===joy.id)joy=null};cv.addEventListener('pointerup',end);cv.addEventListener('pointercancel',end);
   const K={ArrowLeft:1,ArrowRight:1,ArrowUp:1,ArrowDown:1,a:1,d:1,w:1,s:1,A:1,D:1,W:1,S:1};
-  addEventListener('keydown',e=>{autoPath=[];if($('game').hidden)return;if(K[e.key]){if(!$('modal').hidden)return;keys[e.key.length===1?e.key.toLowerCase():e.key]=true;e.preventDefault()}
-    if(e.key==='p'||e.key==='Escape'){if($('modal').hidden)setUserPause(!userPaused)}});
+  addEventListener('keydown',e=>{if($('game').hidden)return;if(K[e.key]){if(!$('modal').hidden)return;autoPath=[];keys[e.key.length===1?e.key.toLowerCase():e.key]=true;e.preventDefault()}
+    if(e.key==='p'||e.key==='P'||e.key==='Escape'){if($('modal').hidden)setUserPause(!userPaused)}});
   addEventListener('keyup',e=>{keys[e.key.length===1?e.key.toLowerCase():e.key]=false});
   addEventListener('blur',()=>{keys={};joy=null});
   document.addEventListener('visibilitychange',()=>{if(document.hidden&&!$('game').hidden&&$('modal').hidden)setUserPause(true)});
